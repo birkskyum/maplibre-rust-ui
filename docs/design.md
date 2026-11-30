@@ -147,17 +147,17 @@ what is still to learn from it.
 
 | MapLibre Compose's guide | What MapLibre Compose has | maplibre-rust-ui |
 |---|---|---|
-| Style the map | A base style that follows the app's state, such as its theme | A base style the app changes with `setStyle` or a new `style`, keeping the content, which can set the style's `projection` (a globe), `sky` and `light` |
+| Style the map | A base style that follows the app's state, such as its theme | A base style the app changes with `setStyle` or a new `style`, keeping the content, which can set the style's `projection` (a globe), `sky`, `light` and `terrain` |
 | Control the camera | `MapState`, with eased and flown moves, fitting bounds, camera padding, and moves that keep a point on the screen or the map fixed | `jumpTo`, `easeTo`, `flyTo` and `fitBounds` with camera `padding`, moves about a place with `around`, the camera at rest and what it shows in the record, and zoom, pitch and bounds limits in `options`. No moves about a point of the screen |
 | Add data to the map | GeoJSON, vector, raster and image sources, a composable for each layer type, `Anchor` to place layers among the base style's, and typed expressions in Kotlin | The same sources and layers as the style specification's JSON, placed below or above a base layer or the first or last of a type, as `Anchor.Below` and `Anchor.Above` do, GeoJSON clusters with each one's expansion zoom, and values for `global-state` expressions. Expressions are the specification's untyped JSON, and there is no feature state |
 | Add images and icons | Icons from a painter, a bitmap or the style's sprite, image sources, and a resolver for missing images | Images from the app's assets, named in the content |
 | Handle gestures and clicks | Switches for each gesture, clicks and long clicks on the map and on each layer, passed from the front until one takes it, and hit padding | Switches for the gestures in `options`, and clicks and context menus as events with the content's features under them and hit padding. A click goes to the app as one event, not to each layer |
-| Overlay Compose UI | Material 3's scale bar, compass, zoom buttons and attribution, and Compose UI placed at a place on the map or pointing to one off the screen | Markers as GL JS has them, holding the host's own UI at places on the map in every host but Native Shell, and turning and tilting with it in Slint, Whisker and Exact, a compass as a marker, and the attribution as text in the record. No scale bar or zoom buttons |
-| Show the user's location | A location and heading provider, a location layer, and an effect that follows the user | The host's own location, such as Exact's `@exact/geolocation` in Hello Map, with the dot a marker. No location layer of its own |
+| Overlay Compose UI | Material 3's scale bar, compass, zoom buttons and attribution, and Compose UI placed at a place on the map or pointing to one off the screen | Markers as GL JS has them, holding the host's own UI at places on the map in every host, turning and tilting with it in Whisker, Dioxus Native and Exact (and turning in Slint and FerroUI), a compass as a marker, and the attribution as text in the record. No scale bar or zoom buttons |
+| Show the user's location | A location and heading provider, a location layer, and an effect that follows the user | An `org.maplibre.location-puck` layer (with accuracy ring, heading cone, 3D terrain support and clicks), driven by the host's location provider such as Exact's `@exact/geolocation` in Hello Map. No follow-camera mode yet |
 | Capture a map image | A snapshotter | A `snapshot` command, which renders the map's style, content and camera offscreen and gives the PNG as a `data:` URL in the record, and in full to a host in Rust |
 | Download maps for offline use | Offline downloads on every platform but the web | Offline regions by name, downloaded, paused, refreshed and deleted with commands, and listed with their progress in the record. What maps load also stays in a cache database on disk |
 | Rewrite or serve map requests | Requests the app rewrites or answers itself | Rules that rewrite a request's URL, add query parameters and send headers, by URL prefix and resource type. The app doesn't answer requests itself yet |
-| Present outside Compose UI | The same map state shown in CarPlay, Android Auto, UIKit, SwiftUI or React | What the hosts do, one model shown in Slint, egui, Bevy, GPUI, FerroUI, Native Shell, Whisker and Exact |
+| Present outside Compose UI | The same map state shown in CarPlay, Android Auto, UIKit, SwiftUI or React | What the hosts do, one model shown in Slint, egui, Bevy, Iced, Dioxus Native, GPUI, FerroUI, Native Shell, Whisker and Exact |
 
 ## What Exact would need to change
 
@@ -260,14 +260,16 @@ Five needs are met.
 
 ## Where it runs
 
-- Slint, egui, Bevy, GPUI, FerroUI and Native Shell on macOS, and Whisker on the iOS simulator (iOS 26.5): the style, the
+- Slint, egui, Bevy, Iced, Dioxus Native, GPUI, FerroUI and Native Shell on macOS, and Whisker on the iOS simulator (iOS 26.5): the style, the
   content's places, `flyTo`, a tap naming a place and `fitBounds`, each in a scripted walk. Native
   Shell on the iOS simulator too, without the tap. Whisker on an Android 15 emulator, with the
   emulator's own touches: the buttons, a tap naming a place and a drag, with pauses past the
-  surface's ten seconds between them. The station's callout in Slint, egui, Bevy, GPUI, FerroUI, Whisker and
-  Native Shell (on iOS), and on Whisker's iOS and Android also turned and tilted with the map. GPUI's
-  walk runs in its headless context, whose Metal renderer draws the map's IOSurfaces into its images.
-  FerroUI's walk runs in a window off every screen, and its tap and wheel go through FerroUI's input.
+  surface's ten seconds between them. The station's callout in Slint, egui, Bevy, Iced, Dioxus Native,
+  GPUI, FerroUI, Whisker and Native Shell (on iOS), and on Whisker's iOS and Android also turned and
+  tilted with the map. Iced's walk drives `iced_wgpu::Renderer` offscreen with `wgpu::Limits::default()`,
+  Dioxus Native's walk renders `DioxusDocument` offscreen with Vello on wgpu, GPUI's walk runs in its
+  headless context whose Metal renderer draws the map's IOSurfaces into its images, and FerroUI's walk
+  runs in a window off every screen with its tap and wheel going through FerroUI's input.
 
 - Exact on macOS, iOS on an iPhone 17 Pro (iOS 27.2) and Android on a Pixel 9a, from the same surface: the
   style, the content's route and pins, `flyTo`, `fitBounds`, a tap selecting a pin, and the
@@ -280,7 +282,9 @@ Five needs are met.
   Zürich and showed a pin's callout on Exact `42e805cd3`, and the iPhone and the iOS 26.5
   simulator again on `d69b9614f`. On `10dea87d0`, a snapshot shown from `app:/cache` and central
   Zürich downloaded as an offline region, on macOS, where the region was there again after a
-  relaunch and then deleted, the iOS 26.5 simulator, the iPhone and an Android 15 emulator.
+  relaunch and then deleted, the iOS 26.5 simulator, the iPhone and an Android 15 emulator. On
+  `5d9628883` with mln-rs `v0.0.21`, the `org.maplibre.location-puck` layer (with accuracy ring and
+  heading cone) over 3D terrain and hillshade ran on macOS, the iPhone 17 Pro and the Pixel 9a.
 - A phone build needs a development profile for the app's bundle id that includes the phone. Exact
   uses one that is installed and doesn't create it, so the first time it is made with Xcode's
   automatic signing (`xcodebuild -allowProvisioningUpdates` on any app target with the bundle id).
@@ -291,7 +295,6 @@ Five needs are met.
 - The rest of the table above.
 - Accessibility of the map itself beyond the canvas's `aria-label`.
 - In Exact, the record's name, `maplibre`, belongs to the first of several maps on one screen.
-- Slint, egui, Bevy, GPUI and FerroUI beyond macOS, Native Shell on Android, Whisker on macOS, and Whisker on an
+- Slint, egui, Bevy, Iced, Dioxus Native, GPUI and FerroUI beyond macOS, Native Shell on Android, Whisker on macOS, and Whisker on an
   Android phone.
-- iced, which is on an older wgpu, so its host needs mln-rs's exported textures, as GPUI's has.
 - MapLibre Native through maplibre-native-ffi, and GL JS on the web, as engines behind `Component`.

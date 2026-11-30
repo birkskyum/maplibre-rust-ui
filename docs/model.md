@@ -9,7 +9,7 @@ The hosts take it in their own terms.
 
 | Host | Declaration | Commands | Events |
 |---|---|---|---|
-| Slint, egui, Bevy, GPUI, FerroUI | An `Inputs` in Rust | A `Command` | `Event`s, with the record |
+| Slint, egui, Bevy, Iced, Dioxus Native, GPUI, FerroUI | An `Inputs` in Rust | A `Command` | `Event`s, with the record |
 | Native Shell | The component's props, as JSON | `command(name, args)` on the element's ref | Native events, with the record |
 | Whisker | The `Map` element's props, as JSON | A `MapHandle` | `on_load`, `on_map_click` and the others, with the record |
 | Exact | The canvas's arguments | `postMessage` to the canvas | Messages to the canvas's `message=` action |
@@ -89,6 +89,21 @@ When the content changes, the map does the least it can.
 Content is applied once the style has loaded, and again after a new style loads, so switching base
 styles keeps it.
 
+A layer of type `"org.maplibre.location-puck"` draws a user location puck with an accuracy ring, shadow
+and optional heading cone (no source needed), standing on 3D terrain and answering clicks as any other
+content layer does:
+
+```json
+{"id": "location", "type": "org.maplibre.location-puck", "paint": {
+  "puck-position": [8.5402, 47.3779],
+  "puck-accuracy-radius": 25,
+  "puck-bearing": 45,
+  "puck-bearing-visible": true
+}}
+```
+
+Updating its paint properties moves the puck and changes its accuracy or bearing in place.
+
 ### Images
 
 `images` names each image by the name layers use. Its value is the image's path, or an object as GL
@@ -101,9 +116,9 @@ JS's `addImage` takes it.
 }
 ```
 
-Exact loads each image from the app's `assets/` folder itself. In Slint, egui, GPUI and FerroUI the app hands
-the map each image's file with `add_image(src, bytes)`. Native Shell, Whisker and Bevy don't take
-images yet.
+Exact loads each image from the app's `assets/` folder itself. In Slint, egui, Iced, Dioxus Native, GPUI
+and FerroUI the app hands the map each image's file with `add_image(src, bytes)`. Native Shell, Whisker
+and Bevy don't take images yet.
 
 ### Markers
 
@@ -135,9 +150,11 @@ How far a marker follows the map depends on what the host's framework can do wit
 |---|---|---|---|
 | Exact | Its `testId` | Yes | Yes |
 | Whisker | `MapMarker(marker: …)` | Yes, on iOS and Android | Yes, on iOS and Android |
+| Dioxus Native | `at_marker_style(&place)` | Yes | Yes |
 | Slint | `MapLibreMarker`'s `place.name` | Yes | No, it stays unsquashed |
 | egui | `map.marker(ctx, name, …)` | No | No |
 | Bevy | `MapMarker { id }` | No | No |
+| Iced | `at_marker` with a place's `name` | No | No |
 | GPUI | `at_marker` with a place's `name` | No | No |
 | FerroUI | `at_marker` with a place's `name` | Yes | No, it stays unsquashed |
 | Native Shell | `MarkerPlace::of(data, name)` | No | No |

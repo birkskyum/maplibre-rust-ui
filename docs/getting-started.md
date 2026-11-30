@@ -10,19 +10,20 @@ cargo add maplibre-slint    # or maplibre-egui, maplibre-bevy, maplibre-ferroui,
 ```
 
 They build with Rust 1.98 or later, as mln-rs does. The Exact host is the npm package
-`maplibre-exact`, which an Exact app adds with `bun exact.mjs add maplibre-exact@0.3.0`. The GPUI host
-isn't published, since it builds on a changed GPUI, so an app takes it from a checkout of this
-repository.
+`maplibre-exact`, which an Exact app adds with `bun exact.mjs add maplibre-exact@0.3.0`. The Iced,
+Dioxus Native and GPUI hosts aren't published yet (Iced builds on its main branch, Dioxus Native
+patches Parley for ICU 2.4, and GPUI builds on a changed GPUI), so an app takes them from a checkout of
+this repository.
 
 ## The checkouts
 
 To work on the crates or run the examples, check out mln-rs next to this repository (`../mln-rs`), at
-the release the core depends on, `v0.0.18`. The crates find it there by path, and the core builds and
+the release the core depends on, `v0.0.21`. The crates find it there by path, and the core builds and
 tests on its own:
 
 ```sh
 git clone https://github.com/birkskyum/maplibre-rust-ui
-git clone https://github.com/maplibre/mln-rs && git -C mln-rs checkout -b maplibre-rust-ui v0.0.18
+git clone https://github.com/maplibre/mln-rs && git -C mln-rs checkout -b maplibre-rust-ui v0.0.21
 cd maplibre-rust-ui/core && cargo test
 ```
 
@@ -41,6 +42,8 @@ the map, flies to Zürich, taps Zürich HB and fits the places in view, and save
 | [Slint](hosts/slint.md) | `cargo run -p hello-map-slint` | `HELLO_MAP_SNAPSHOTS=/tmp/hello-map cargo run -p hello-map-slint` |
 | [egui](hosts/egui.md) | `cargo run -p hello-map-egui` | `cargo test -p hello-map-egui -- --ignored` |
 | [Bevy](hosts/bevy.md) | `cargo run -p hello-map-bevy` | `HELLO_MAP_SNAPSHOTS=/tmp/hello-map cargo run -p hello-map-bevy` |
+| [Iced](hosts/iced.md) | `cargo run -p hello-map-iced` | `cargo test -p hello-map-iced -- --ignored` |
+| [Dioxus Native](hosts/dioxus.md) | `cargo run -p hello-map-dioxus` | `cargo test -p hello-map-dioxus -- --ignored` |
 | [GPUI](hosts/gpui.md) | `cargo run -p hello-map-gpui` | `cargo test -p hello-map-gpui -- --ignored` |
 | [FerroUI](hosts/ferroui.md) | `cargo run -p hello-map-ferroui` | `cargo test -p hello-map-ferroui --test walk -- --ignored` |
 | [Native Shell](hosts/nsh.md) | `cargo run -p hello-map-nsh` | `HELLO_MAP_SNAPSHOTS=/tmp/hello-map cargo run -p hello-map-nsh` |
@@ -49,6 +52,9 @@ the map, flies to Zürich, taps Zürich HB and fits the places in view, and save
 
 Run each from its host's folder, such as `maplibre-rust-ui/slint`. Some hosts need more.
 
+- **Dioxus Native** needs Parley next to this repository at `v0.13.0`, with the ICU 2.4 patch in
+  [`dioxus/patches/parley`](https://github.com/birkskyum/maplibre-rust-ui/tree/main/dioxus/patches/parley)
+  applied.
 - **GPUI** needs Zed next to this repository, at the commit CI names, with the change to GPUI in
   [`gpui/patches/zed`](https://github.com/birkskyum/maplibre-rust-ui/tree/main/gpui/patches/zed)
   applied.

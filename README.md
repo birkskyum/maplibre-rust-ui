@@ -22,6 +22,8 @@ app adds its framework's host with `cargo add maplibre-slint` or the like. The E
 - [`slint`](slint) is the map in [Slint](https://birkskyum.github.io/maplibre-rust-ui/hosts/slint/) apps, on macOS.
 - [`egui`](egui) is the map in [egui](https://birkskyum.github.io/maplibre-rust-ui/hosts/egui/) apps, on macOS.
 - [`bevy`](bevy) is the map in [Bevy](https://birkskyum.github.io/maplibre-rust-ui/hosts/bevy/) apps, on macOS.
+- [`iced`](iced) is the map in [Iced](https://birkskyum.github.io/maplibre-rust-ui/hosts/iced/) apps, on macOS.
+- [`dioxus`](dioxus) is the map in [Dioxus Native](https://birkskyum.github.io/maplibre-rust-ui/hosts/dioxus/) apps, on macOS.
 - [`gpui`](gpui) is the map in [GPUI](https://birkskyum.github.io/maplibre-rust-ui/hosts/gpui/) apps, on macOS.
 - [`ferroui`](ferroui) is the map in [FerroUI](https://birkskyum.github.io/maplibre-rust-ui/hosts/ferroui/) apps, on macOS.
 - [`nsh`](nsh) is the map in [Native Shell](https://birkskyum.github.io/maplibre-rust-ui/hosts/nsh/) apps, on macOS and iOS.
@@ -34,10 +36,10 @@ An early prototype.
 ## Building
 
 The crates find mln-rs by path, as a checkout next to this repository (`../mln-rs`), at its
-release `v0.0.18`. The core builds and tests on its own:
+release `v0.0.21`. The core builds and tests on its own:
 
 ```sh
-git clone https://github.com/maplibre/mln-rs && git -C mln-rs checkout -b maplibre-rust-ui v0.0.18
+git clone https://github.com/maplibre/mln-rs && git -C mln-rs checkout -b maplibre-rust-ui v0.0.21
 cd maplibre-rust-ui/core && cargo test
 ```
 

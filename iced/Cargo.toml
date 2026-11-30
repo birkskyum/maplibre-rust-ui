@@ -1,0 +1,21 @@
+[package]
+name = "maplibre-iced"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+description = "MapLibre maps in Iced apps, drawn by mln-rs on Iced's wgpu renderer"
+repository = "https://github.com/birkskyum/maplibre-rust-ui"
+homepage = "https://birkskyum.github.io/maplibre-rust-ui/hosts/iced/"
+documentation = "https://birkskyum.github.io/maplibre-rust-ui/hosts/iced/"
+readme = "README.md"
+keywords = ["maplibre", "map", "iced", "gis", "gui"]
+categories = ["gui", "science::geo"]
+publish = false
+
+[workspace]
+members = ["examples/hello-map"]
+
+[dependencies]
+# Iced's main branch uses wgpu 30, which mln-rs shares; crates.io 0.14 is on wgpu 27.
+iced = { git = "https://github.com/iced-rs/iced.git", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11", default-features = false, features = ["wgpu", "advanced", "thread-pool"] }
+maplibre-rust-ui = { path = "../core", version = "0.3.0" }

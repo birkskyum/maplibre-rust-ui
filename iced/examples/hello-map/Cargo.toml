@@ -1,0 +1,16 @@
+[package]
+name = "hello-map-iced"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+description = "An Iced app with a MapLibre map"
+publish = false
+
+[dependencies]
+iced = { git = "https://github.com/iced-rs/iced.git", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11", default-features = false, features = ["wgpu", "advanced", "thread-pool", "fira-sans"] }
+maplibre-iced = { path = "../.." }
+serde_json = "1"
+
+[dev-dependencies]
+iced_test = { git = "https://github.com/iced-rs/iced.git", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11" }
+image = { version = "0.25", default-features = false, features = ["png"] }

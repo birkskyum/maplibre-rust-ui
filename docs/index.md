@@ -33,6 +33,18 @@ same app, Hello Map, a map of a few places in Zürich with a callout over the st
 
     ![Hello Map in Bevy](images/bevy.webp)
 
+-   **[Iced](hosts/iced.md)**, on Iced's wgpu renderer, on macOS
+
+    ---
+
+    ![Hello Map in Iced](images/iced.webp)
+
+-   **[Dioxus Native](hosts/dioxus.md)**, as a Blitz custom widget on Vello's wgpu device, on macOS
+
+    ---
+
+    ![Hello Map in Dioxus Native](images/dioxus.webp)
+
 -   **[GPUI](hosts/gpui.md)**, from IOSurfaces GPUI's Metal renderer samples, on macOS
 
     ---

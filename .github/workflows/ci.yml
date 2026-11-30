@@ -13,9 +13,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MLN_RS: v0.0.18
+  MLN_RS: v0.0.21
   # GPUI from Zed's repository, with the change in gpui/patches/zed.
   ZED: dc93abce2fa6c0bf349d425310db4884aa953467
+  # Parley v0.13.0, with the ICU 2.4 patch in dioxus/patches/parley.
+  PARLEY: c6bc8b9e54977c91373c9388f7246dc16a0430d0
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -25,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [core, slint, egui, bevy, nsh, whisker, ferroui]
+        crate: [core, slint, egui, bevy, iced, nsh, whisker, ferroui]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,3 +84,35 @@ jobs:
       - name: Test the core's shared images
         working-directory: maplibre-rust-ui/core
         run: cargo test --features metal
+
+  dioxus:
+    name: dioxus
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: maplibre-rust-ui
+      - uses: actions/checkout@v7
+        with:
+          repository: maplibre/mln-rs
+          ref: ${{ env.MLN_RS }}
+          path: mln-rs
+      - uses: actions/checkout@v7
+        with:
+          repository: linebender/parley
+          ref: ${{ env.PARLEY }}
+          path: parley
+      - name: Apply the Parley ICU 2.4 patch
+        run: git -C parley apply "$PWD"/maplibre-rust-ui/dioxus/patches/parley/icu-2.4.diff
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: maplibre-rust-ui/dioxus
+      - name: Format
+        working-directory: maplibre-rust-ui/dioxus
+        run: cargo fmt --all --check
+      - name: Lint
+        working-directory: maplibre-rust-ui/dioxus
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        working-directory: maplibre-rust-ui/dioxus
+        run: cargo test --workspace
