@@ -24,10 +24,10 @@ use mln_engine::geo::{EdgeInsets, ScreenCoordinate};
 use mln_engine::gestures::{GestureEvent, GestureOptions, GestureRecognizer, Input};
 use mln_engine::map::{MapEvent, MapMode};
 use mln_runtime::{
-    AcquiredFrame, AttachOptions, BorrowedRing, CameraFitArea, CameraFitOptions, Completion, ConsumerSync, DemandMode,
-    Driver, DriverWork, ErrorKind, EventMask, FrameDemand, FrameDisposition, GpuSync, LogicalExtent, MapOptions,
-    MapSnapshot, RenderSession, RenderTarget, RenderedQueryGeometry, RenderedQueryOptions, Runtime, SourceInfo,
-    SyncKind, SyncKinds,
+    AcquiredFrame, Applied, AttachOptions, BorrowedRing, CameraFitArea, CameraFitOptions, CameraFitUpdate, Completion,
+    ConsumerSync, DemandMode, Driver, DriverWork, ErrorKind, EventMask, FrameDemand, FrameDisposition, GpuSync,
+    LogicalExtent, MapOptions, MapSnapshot, RenderSession, RenderTarget, RenderedQueryGeometry, RenderedQueryOptions,
+    Runtime, SourceInfo, SyncKind, SyncKinds,
 };
 use mln_style::bitmap::PremultipliedImage;
 use mln_style::geo::{LatLng, LatLngBounds, WrapMode};
@@ -118,8 +118,8 @@ pub struct Engine {
     clicks: Vec<(ScreenCoordinate, Event)>,
     /// Clicks whose features the session is finding.
     asked: Vec<Asked>,
-    /// A `fitBounds` whose camera the map is finding.
-    fit: Option<Fit>,
+    /// A `fitBounds` on its way to the map.
+    fit: Option<Completion<Applied>>,
     /// The arguments the map last took.
     applied: Inputs,
     style: StyleState,
@@ -200,13 +200,6 @@ struct Asked {
     click: Click,
     query: Option<Completion<Vec<mln_engine::tile::feature::Feature>>>,
     zooms: Vec<(usize, Completion<u8>)>,
-}
-
-struct Fit {
-    camera: Completion<CameraOptions>,
-    /// The map's own padding, which the camera keeps.
-    kept: EdgeInsets,
-    duration: Option<f64>,
 }
 
 impl Engine {
@@ -347,6 +340,12 @@ impl Engine {
     /// The last failure that the host should refuse the map for.
     pub fn take_refusal(&mut self) -> Option<String> {
         self.refusal.take()
+    }
+
+    /// Calls `waker` from the runtime's thread whenever a map or offline event
+    /// arrives, so a resting host knows to run another frame.
+    pub fn set_waker(&mut self, waker: Option<Arc<dyn Fn() + Send + Sync>>) {
+        shared::set_waker(self.map.id(), waker);
     }
 
     /// Takes the arguments that changed since the map last took them. A
@@ -647,10 +646,8 @@ impl Engine {
         }
     }
 
-    /// Asks the map for the camera that shows `bounds` with `padding` points
-    /// to spare inside the map's own padding, as GL JS's `fitBounds` finds
-    /// it. The map keeps its padding, and the center moves to make up for an
-    /// uneven `padding` once the camera is known.
+    /// Moves the map to show `bounds` with `padding` points to spare inside
+    /// the map's own padding, which it keeps, as GL JS's `fitBounds` does.
     fn fit_bounds(
         &mut self,
         bounds: [[f64; 2]; 2],
@@ -658,33 +655,18 @@ impl Engine {
         duration: Option<f64>,
     ) -> Result<(), mln_runtime::Error> {
         let [[west, south], [east, north]] = bounds;
-        let kept = self.snapshot.view.camera.padding;
         let [top, left, bottom, right] = padding.edges();
-        let total = EdgeInsets::new(kept.top + top, kept.left + left, kept.bottom + bottom, kept.right + right);
         let bounds = LatLngBounds::hull(LatLng::new(south, west)?, LatLng::new(north, east)?);
-        let options = CameraFitOptions { padding: total, bearing: None, pitch: None };
-        let camera = self.map.camera_for(CameraFitArea::Bounds(bounds), options)?;
-        self.fit = Some(Fit { camera, kept, duration });
-        Ok(())
-    }
-
-    /// Moves to the camera a `fitBounds` found, centered within the map's
-    /// own padding.
-    fn finish_fit(
-        &mut self,
-        mut camera: CameraOptions,
-        kept: EdgeInsets,
-        duration: Option<f64>,
-    ) -> Result<(), mln_runtime::Error> {
-        let mut projection = MapProjection::from_view(&self.snapshot.view)?;
-        projection.set_camera(&camera);
-        let [width, height] = [f64::from(self.size.width), f64::from(self.size.height)];
-        let focus =
-            ScreenCoordinate::new((kept.left + width - kept.right) / 2.0, (kept.top + height - kept.bottom) / 2.0);
-        camera.center = Some(projection.lat_lng_for_pixel(&focus, WrapMode::Wrapped)?);
-        camera.padding = Some(kept);
+        let fit = CameraFitOptions {
+            margin: EdgeInsets::new(top, left, bottom, right),
+            padding: None,
+            bearing: None,
+            pitch: None,
+            max_zoom: None,
+        };
         let mode = if duration == Some(0.0) { CameraUpdateMode::Jump } else { CameraUpdateMode::Ease };
-        self.animate(mode, camera, duration);
+        let update = CameraFitUpdate { mode, fit, animation: animation_options(duration) };
+        self.fit = Some(self.map.fit_camera(CameraFitArea::Bounds(bounds), update)?);
         Ok(())
     }
 
@@ -931,8 +913,8 @@ impl Engine {
             let html: Vec<&str> = sources.iter().filter_map(|source| source.attribution.as_deref()).collect();
             self.attribution = model::attribution_text(html);
         }
-        if let Some(Fit { camera, kept, duration }) = self.fit.take_if(|fit| fit.camera.is_complete())
-            && let Err(e) = camera.wait().and_then(|camera| self.finish_fit(camera, kept, duration))
+        if let Some(fit) = self.fit.take_if(|fit| fit.is_complete())
+            && let Err(e) = fit.wait()
         {
             self.error = Some(format!("maplibre: fitBounds: {}", e.message));
         }
@@ -1094,7 +1076,7 @@ impl Drop for Engine {
 }
 
 fn feature(feature: &mln_engine::tile::feature::Feature) -> model::Feature {
-    use ::feature::{Identifier, Value as FeatureValue};
+    use mln_style::feature::{Identifier, Value as FeatureValue};
     let properties = match mln_style::conversion::value_to_json(&FeatureValue::Object(feature.properties.clone())) {
         Json::Object(properties) => properties,
         _ => serde_json::Map::new(),
@@ -1339,7 +1321,7 @@ mod tests {
 
     #[test]
     fn what_a_map_loads_stays_in_the_cache_database_on_disk() {
-        let server =
+        let mut server =
             Server::new(|_, _| r#"{"version":8,"sources":{},"layers":[{"id":"bg","type":"background"}]}"#.to_owned());
         let style = format!("http://127.0.0.1:{}/style.json", server.port);
         let mut now = 0.0;
@@ -1348,10 +1330,13 @@ mod tests {
         // The database's thread writes what the map loaded into the cache, in
         // order with the runtime's offline commands, so this one waits for it.
         let _written = map.runtime.offline().regions().map(Completion::wait);
-        // The file holds the style, as the app's next run reads it.
-        let mut database = mln_engine::storage::OfflineDatabase::new(crate::cache::tests_file().to_string_lossy());
-        let cached = database.get(&mln_engine::storage::Resource::style(&style));
-        assert!(cached.is_some_and(|response| response.error.is_none() && !response.no_content));
+        drop(map);
+        server.stop();
+        assert!(crate::cache::tests_file().exists());
+        // A second map loads the style from the cache on disk without the server.
+        let mut second = engine_of(&style, Options::default());
+        let record = until(&mut second, &mut now, |record| record.loaded);
+        assert!(record.failure.is_none(), "{:?}", record.failure);
     }
 
     /// Serves a style of one vector source, whose tiles are empty, at
@@ -1471,5 +1456,52 @@ mod tests {
         let name = url.strip_prefix("app:/cache/maplibre/").unwrap_or_else(|| panic!("{url}"));
         assert_eq!(std::fs::read(dir.join(name)).ok().as_deref(), map.snapshot_png());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_location_puck_draws_on_the_map_and_answers_a_click() {
+        use mln_engine::gestures::{Modes, PointerKind};
+
+        let style = r##"{"version":8,"sources":{},"layers":[{"id":"bg","type":"background","paint":{"background-color":"#ffffff"}}]}"##;
+        let mut map = engine_of(style, Options::default());
+        let mut inputs = map.applied.clone();
+        inputs.content = Content::parse(&format!(
+            r##"{{"layers":[{{"id":"location","type":"org.maplibre.location-puck","paint":{{
+                "puck-position":[{},{}],"puck-radius":16,"puck-color":"#0000ff","puck-border-width":0}}}}]}}"##,
+            ZURICH[0], ZURICH[1]
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
+        map.apply_inputs(&inputs);
+        let mut now = 0.0;
+        until(&mut map, &mut now, |record| record.loaded && record.bounds.is_some());
+
+        map.command(
+            Command::parse(r#"{"command":"snapshot","width":64,"height":64,"pixelRatio":1}"#)
+                .unwrap_or_else(|e| panic!("{e}")),
+            now,
+        );
+        until(&mut map, &mut now, |record| record.snapshot.is_some() || record.failure.is_some());
+        let png =
+            mln_engine::image::decode_png(map.snapshot_png().unwrap_or_default()).unwrap_or_else(|e| panic!("{e:?}"));
+        let center = (32 * 64 + 32) * 4;
+        assert_eq!(&png.data[center..center + 4], &[0, 0, 255, 255]);
+
+        let at = ScreenCoordinate::new(200.0, 150.0);
+        map.pointer(&Pointer {
+            id: 0,
+            phase: Phase::Down,
+            x: at.x,
+            y: at.y,
+            touch: false,
+            secondary: false,
+            at_ms: now,
+        });
+        map.gesture(Input::PointerDown { id: 0, kind: PointerKind::Mouse, position: at, modes: Modes::default() }, now);
+        now += 16.0;
+        map.pointer(&Pointer { id: 0, phase: Phase::Up, x: at.x, y: at.y, touch: false, secondary: false, at_ms: now });
+        map.gesture(Input::PointerUp { id: 0, position: at }, now);
+        let record = until(&mut map, &mut now, |record| record.click.is_some());
+        let click = record.click.unwrap_or_else(|| panic!("no click"));
+        assert!(click.features.iter().any(|feature| feature.layer == "location"), "{:?}", click.features);
     }
 }

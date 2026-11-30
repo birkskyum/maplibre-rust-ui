@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use mln_engine::map::MapEvent;
+use mln_runtime::registry::{Registry, RegistryBuilder, register_builtins};
 use mln_runtime::{MapId, Runtime, RuntimeEventKind, RuntimeOptions};
 
 use crate::offline::Update;
@@ -24,10 +25,22 @@ struct Shared {
 
 static SHARED: OnceLock<Result<Shared, String>> = OnceLock::new();
 
-/// Each map's events, by the map, and every map's sink of offline updates,
-/// which concern them all.
+/// Each map's events, by the map, every map's sink of offline updates, which
+/// concern them all, and optional wake callbacks to nudge a resting host.
+type Waker = Arc<dyn Fn() + Send + Sync>;
+
 static MAPS: Mutex<Option<HashMap<MapId, Sink<MapEvent>>>> = Mutex::new(None);
 static OFFLINE: Mutex<Vec<(MapId, Sink<Update>)>> = Mutex::new(Vec::new());
+static WAKERS: Mutex<Option<HashMap<MapId, Waker>>> = Mutex::new(None);
+
+/// The registry of built-in layers, sources, projections and extensions such as
+/// `org.maplibre.location-puck` that every map shares.
+pub(crate) fn registry() -> Result<Arc<Registry>, String> {
+    let mut builder = RegistryBuilder::new();
+    register_builtins(&mut builder).map_err(|e| format!("maplibre: registry: {e}"))?;
+    mln_location_puck::register(&mut builder).map_err(|e| format!("maplibre: registry: {e}"))?;
+    Ok(builder.build())
+}
 
 /// The app's runtime, made with the first map, and why its cache isn't on
 /// disk when it isn't: a cache database the runtime can't open leaves the
@@ -35,14 +48,17 @@ static OFFLINE: Mutex<Vec<(MapId, Sink<Update>)>> = Mutex::new(Vec::new());
 pub(crate) fn runtime() -> Result<(Runtime, Option<String>), String> {
     let shared = SHARED.get_or_init(|| {
         let fail = |e: mln_runtime::Error| format!("maplibre: {}", e.message);
+        let registry = registry()?;
         let cached = crate::cache::path().and_then(|cache_path| {
-            Runtime::new(&RuntimeOptions { cache_path, ..RuntimeOptions::default() }).map_err(|e| e.message)
+            Runtime::with_registry(&RuntimeOptions { cache_path, ..RuntimeOptions::default() }, Arc::clone(&registry))
+                .map_err(|e| e.message)
         });
         let (runtime, cache_failure) = match cached {
             Ok(runtime) => (runtime, None),
-            Err(why) => {
-                (Runtime::new(&RuntimeOptions::default()).map_err(fail)?, Some(format!("maplibre: cache: {why}")))
-            }
+            Err(why) => (
+                Runtime::with_registry(&RuntimeOptions::default(), registry).map_err(fail)?,
+                Some(format!("maplibre: cache: {why}")),
+            ),
         };
         // The handler takes effect before any map is made, on the runtime's
         // thread, which runs commands in order.
@@ -63,11 +79,28 @@ pub(crate) fn follow(id: MapId, events: Sink<MapEvent>, offline: Sink<Update>) {
     OFFLINE.lock().unwrap_or_else(PoisonError::into_inner).push((id, offline));
 }
 
+pub(crate) fn set_waker(id: MapId, waker: Option<Waker>) {
+    let mut wakers = WAKERS.lock().unwrap_or_else(PoisonError::into_inner);
+    match waker {
+        Some(waker) => {
+            wakers.get_or_insert_default().insert(id, waker);
+        }
+        None => {
+            if let Some(wakers) = wakers.as_mut() {
+                wakers.remove(&id);
+            }
+        }
+    }
+}
+
 pub(crate) fn forget(id: MapId) {
     if let Some(maps) = MAPS.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
         maps.remove(&id);
     }
     OFFLINE.lock().unwrap_or_else(PoisonError::into_inner).retain(|(map, _)| *map != id);
+    if let Some(wakers) = WAKERS.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
+        wakers.remove(&id);
+    }
 }
 
 fn dispatch(batch: &[mln_runtime::RuntimeEvent]) {
@@ -83,6 +116,14 @@ fn dispatch(batch: &[mln_runtime::RuntimeEvent]) {
                 if let Some(sink) = sink {
                     sink.lock().unwrap_or_else(PoisonError::into_inner).push(map_event.clone());
                 }
+                let wake = WAKERS
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .as_ref()
+                    .and_then(|wakers| wakers.get(&id).cloned());
+                if let Some(wake) = wake {
+                    wake();
+                }
                 continue;
             }
             RuntimeEventKind::OfflineRegionStatusChanged { region_id, status } => Update::Status(*region_id, *status),
@@ -94,6 +135,15 @@ fn dispatch(batch: &[mln_runtime::RuntimeEvent]) {
             OFFLINE.lock().unwrap_or_else(PoisonError::into_inner).iter().map(|(_, sink)| sink.clone()).collect();
         for sink in sinks {
             sink.lock().unwrap_or_else(PoisonError::into_inner).push(update.clone());
+        }
+        let wakers: Vec<_> = WAKERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|wakers| wakers.values().cloned().collect())
+            .unwrap_or_default();
+        for wake in wakers {
+            wake();
         }
     }
 }

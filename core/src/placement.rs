@@ -92,7 +92,7 @@ mod tests {
     /// pitched as given.
     fn map(bearing: f64, pitch: f64) -> MapProjection {
         let options = MapOptions { size: Size::new(400, 300), pixel_ratio: 1.0, ..MapOptions::default() };
-        let mut map = Map::new(options, &Pool::new(1)).unwrap();
+        let mut map = Map::new(options, crate::shared::registry().unwrap(), &Pool::new(1)).unwrap();
         map.jump_to(&CameraOptions {
             center: LatLng::new(0.0, 0.0).ok(),
             zoom: Some(2.0),

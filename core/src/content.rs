@@ -151,7 +151,7 @@ pub(super) fn apply(
             continue;
         }
         let Some(pixels) = decoded.get(&image.src) else { continue };
-        let made = mln_style::image::Impl::new(
+        let made = mln_style::image::StyleImage::new(
             image.id.clone(),
             pixels.clone(),
             image.pixel_ratio,
@@ -397,7 +397,7 @@ mod tests {
 
     /// A map of the style `json`, and its base.
     fn map(json: &str) -> (Runtime, Map, Base) {
-        let runtime = Runtime::new(&RuntimeOptions::default()).unwrap();
+        let runtime = Runtime::with_registry(&RuntimeOptions::default(), crate::shared::registry().unwrap()).unwrap();
         let (map, created) = runtime.create_map(MapOptions::default()).unwrap();
         created.wait().unwrap();
         map.set_style_json(json).unwrap().wait().unwrap();
@@ -629,5 +629,28 @@ mod tests {
         assert_eq!(state(&map), r#"{"chosen":"hb"}"#);
         change(&map, &base, &held, &Content::default(), &HashMap::new());
         assert_eq!(state(&map), r#"{"chosen":""}"#);
+    }
+
+    #[test]
+    fn a_location_puck_layer_updates_in_place_and_goes_with_the_content() {
+        let (_runtime, map, base) = map(BASE);
+        let puck = |lng: f64, lat: f64, bearing: f64| {
+            content(&format!(
+                r#"{{"layers":[{{"id":"location","type":"org.maplibre.location-puck","paint":{{
+                    "puck-position":[{lng},{lat}],"puck-accuracy-radius":25,
+                    "puck-bearing":{bearing},"puck-bearing-visible":true}}}}]}}"#
+            ))
+        };
+        let (held, errors) = change(&map, &base, &Content::default(), &puck(8.54, 47.37, 45.0), &HashMap::new());
+        assert_eq!(errors, Vec::new());
+        assert_eq!(layers(&map), ["water", "labels", "location"]);
+        let (held, errors) = change(&map, &base, &held, &puck(8.55, 47.38, 90.0), &HashMap::new());
+        assert_eq!(errors, Vec::new());
+        assert_eq!(layers(&map), ["water", "labels", "location"]);
+        assert_eq!(paint(&map, "location", "puck-bearing"), serde_json::json!(90.0));
+        let (held, errors) = change(&map, &base, &held, &Content::default(), &HashMap::new());
+        assert_eq!(errors, Vec::new());
+        assert_eq!(layers(&map), ["water", "labels"]);
+        assert!(held.layers.is_empty());
     }
 }

@@ -20,4 +20,4 @@ members = ["examples/hello-map"]
 
 [dependencies]
 maplibre-rust-ui = { path = "../core", version = "0.3.0" }
-slint = { version = "1.18", features = ["unstable-wgpu-30", "renderer-femtovg-wgpu"] }
+slint = { version = "1.19", features = ["unstable-wgpu-30", "renderer-femtovg-wgpu"] }

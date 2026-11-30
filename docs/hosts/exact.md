@@ -86,10 +86,10 @@ canvas surface=maplibre(…) testId="map"
 
 ## Running the example
 
-Clone Exact next to this repository, on the commit this was last built on, `10dea87d0`:
+Clone Exact next to this repository, on the commit this was last built on, `5d9628883`:
 
 ```sh
-git clone https://github.com/expo/exact && git -C exact checkout -b maplibre-exact 10dea87d0
+git clone https://github.com/expo/exact && git -C exact checkout -b maplibre-exact 5d9628883
 bun exact/scripts/exact.mjs setup
 ```
 

@@ -13,9 +13,10 @@ mod markers;
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use exact_gpu::{
-    AssetChanges, AssetError, ChildrenMode, Frame, InputEvent, Placement, Surface, SurfaceError, Value,
+    AssetChanges, AssetError, ChildrenMode, Frame, InputEvent, Placement, Surface, SurfaceError, SurfaceWaker, Value,
     wgpu,
 };
 use maplibre_rust_ui::camera::MapProjection;
@@ -59,6 +60,8 @@ pub struct MapSurface {
     children: markers::Children,
     /// Where the map's snapshots go, in the session's `app:/cache`.
     snapshot_files: Option<SnapshotFiles>,
+    /// Wakes a resting canvas when the runtime reports a map or offline event.
+    waker: Option<SurfaceWaker>,
 }
 
 impl MapSurface {
@@ -71,6 +74,14 @@ impl MapSurface {
 }
 
 impl Surface for MapSurface {
+    fn set_waker(&mut self, waker: SurfaceWaker) {
+        if let Some(engine) = self.engine.as_mut() {
+            let wake = waker.clone();
+            engine.set_waker(Some(Arc::new(move || wake.wake())));
+        }
+        self.waker = Some(waker);
+    }
+
     fn arguments(&self) -> Vec<(&'static str, Value)> {
         protocol::argument_defaults()
     }
@@ -114,6 +125,9 @@ impl Surface for MapSurface {
             match Engine::new(viewport, frame.now_ms, inputs.clone(), target, Driver::CallerThread) {
                 Ok(mut engine) => {
                     engine.set_snapshot_files(self.snapshot_files.clone());
+                    if let Some(waker) = self.waker.clone() {
+                        engine.set_waker(Some(Arc::new(move || waker.wake())));
+                    }
                     self.engine = Some(engine);
                     self.texture = Some(texture);
                 }
@@ -222,12 +236,6 @@ impl Surface for MapSurface {
 
     fn frame_ready(&self) -> bool {
         self.engine.as_ref().is_some_and(Engine::has_frame)
-    }
-
-    fn device_lost(&mut self) {
-        self.engine = None;
-        self.texture = None;
-        self.blit = None;
     }
 
     fn opaque(&self) -> bool {

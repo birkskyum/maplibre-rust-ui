@@ -1467,8 +1467,8 @@ version = "0.3.0"
 dependencies = [
  "jni",
  "mln-rs-engine",
- "mln-rs-feature",
  "mln-rs-gfx",
+ "mln-rs-location-puck",
  "mln-rs-runtime",
  "mln-rs-style",
  "mln-rs-webgpu",
@@ -1514,8 +1514,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "mln-rs-builtins"
+version = "0.0.21"
+dependencies = [
+ "bytemuck",
+ "earcut",
+ "etagere",
+ "foldhash 0.2.0",
+ "geo-index",
+ "geo-types",
+ "geojson",
+ "glam",
+ "js-sys",
+ "mln-rs-engine",
+ "mln-rs-geometry",
+ "mln-rs-gfx",
+ "mln-rs-style",
+ "mln-rs-wire",
+ "parking_lot",
+ "serde_json",
+ "smallvec",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "mln-rs-engine"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "ab_glyph_rasterizer",
  "block2",
@@ -1537,14 +1562,10 @@ dependencies = [
  "jni",
  "js-sys",
  "libloading",
- "log",
  "memmap2",
- "mln-rs-feature",
  "mln-rs-geometry",
  "mln-rs-gfx",
- "mln-rs-polylabel",
  "mln-rs-style",
- "mln-rs-vec-map",
  "mln-rs-wire",
  "mlt-core",
  "objc2",
@@ -1562,6 +1583,7 @@ dependencies = [
  "smallvec",
  "sys-locale",
  "thiserror 2.0.21",
+ "tracing",
  "unicode-bidi",
  "unicode-linebreak",
  "unicode-properties",
@@ -1576,32 +1598,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "mln-rs-feature"
-version = "0.0.18"
-dependencies = [
- "geo-types",
- "geojson",
- "mln-rs-vec-map",
- "mln-rs-wire",
- "serde_json",
-]
-
-[[package]]
-name = "mln-rs-geojson"
-version = "0.0.18"
-dependencies = [
- "foldhash 0.2.0",
- "geo-index",
- "geo-types",
- "mln-rs-feature",
- "parking_lot",
- "smallvec",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "mln-rs-geometry"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "geo-types",
  "mln-rs-wire",
@@ -1609,24 +1607,36 @@ dependencies = [
 
 [[package]]
 name = "mln-rs-gfx"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
  "js-sys",
- "log",
  "raw-window-handle",
  "slotmap",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "mln-rs-location-puck"
+version = "0.0.21"
+dependencies = [
+ "bytemuck",
+ "geo-types",
+ "glam",
+ "mln-rs-engine",
+ "mln-rs-geometry",
+ "mln-rs-gfx",
+ "mln-rs-style",
 ]
 
 [[package]]
 name = "mln-rs-mtl"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "block2",
  "bytemuck",
- "log",
  "mln-rs-gfx",
  "objc2",
  "objc2-core-foundation",
@@ -1636,37 +1646,31 @@ dependencies = [
  "objc2-quartz-core",
  "parking_lot",
  "raw-window-metal",
-]
-
-[[package]]
-name = "mln-rs-polylabel"
-version = "0.0.18"
-dependencies = [
- "mln-rs-geometry",
+ "tracing",
 ]
 
 [[package]]
 name = "mln-rs-runtime"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "geo-types",
  "geojson",
  "js-sys",
  "libc",
- "log",
+ "mln-rs-builtins",
  "mln-rs-engine",
- "mln-rs-feature",
  "mln-rs-gfx",
  "mln-rs-mtl",
  "mln-rs-style",
- "mln-rs-web-host",
  "mln-rs-webgpu",
+ "mln-rs-wire",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-quartz-core",
  "parking_lot",
  "serde_json",
+ "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1675,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "mln-rs-style"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "cheap-ruler",
  "fixed_decimal",
@@ -1691,11 +1695,7 @@ dependencies = [
  "jni",
  "js-sys",
  "libc",
- "log",
- "mln-rs-feature",
- "mln-rs-geojson",
  "mln-rs-geometry",
- "mln-rs-vec-map",
  "mln-rs-wire",
  "objc2",
  "objc2-foundation",
@@ -1705,6 +1705,7 @@ dependencies = [
  "serde_json_borrow",
  "smallvec",
  "thiserror 2.0.21",
+ "tracing",
  "unicode-properties",
  "wasm-bindgen",
  "web-time",
@@ -1712,43 +1713,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "mln-rs-vec-map"
-version = "0.0.18"
-dependencies = [
- "mln-rs-wire",
-]
-
-[[package]]
-name = "mln-rs-web-host"
-version = "0.0.18"
-dependencies = [
- "js-sys",
- "log",
- "mln-rs-engine",
- "mln-rs-style",
- "mln-rs-wire",
- "parking_lot",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
 name = "mln-rs-webgpu"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "js-sys",
- "log",
  "mln-rs-gfx",
  "parking_lot",
  "pollster",
+ "tracing",
  "web-time",
  "wgpu",
 ]
 
 [[package]]
 name = "mln-rs-wire"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
@@ -1761,8 +1740,9 @@ dependencies = [
 
 [[package]]
 name = "mln-rs-wire-derive"
-version = "0.0.18"
+version = "0.0.21"
 dependencies = [
+ "proc-macro-crate",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -3017,6 +2997,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
 dependencies = [
  "winnow",
+]
+
+[[package]]
+name = "tracing"
+version = "0.1.44"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
+dependencies = [
+ "pin-project-lite",
+ "tracing-core",
+]
+
+[[package]]
+name = "tracing-core"
+version = "0.1.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
+dependencies = [
+ "once_cell",
 ]
 
 [[package]]

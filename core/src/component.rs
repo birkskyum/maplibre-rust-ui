@@ -9,6 +9,7 @@
 //! frame returns.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use mln_engine::geo::ScreenCoordinate;
@@ -108,6 +109,8 @@ pub struct Component {
     refused: Option<String>,
     /// The texture the map draws into, for a host that draws with wgpu.
     texture: Option<MapTexture>,
+    /// Wakes a resting host when the runtime receives a map or offline event.
+    waker: Option<Arc<dyn Fn() + Send + Sync>>,
     epoch: Instant,
 }
 
@@ -143,8 +146,18 @@ impl Component {
             failures: Vec::new(),
             refused: None,
             texture: None,
+            waker: None,
             epoch: Instant::now(),
         }
+    }
+
+    /// Calls `waker` from the runtime's thread whenever a map or offline event
+    /// arrives, so a resting host knows to run another frame.
+    pub fn set_waker(&mut self, waker: Option<Arc<dyn Fn() + Send + Sync>>) {
+        if let Some(engine) = self.engine.as_mut() {
+            engine.set_waker(waker.clone());
+        }
+        self.waker = waker;
     }
 
     /// The map the app declares now, which the next frame takes: a camera
@@ -387,6 +400,9 @@ impl Component {
                 .and_then(|(target, driver)| Engine::new(viewport, now_ms, self.inputs.clone(), target, driver));
             match made {
                 Ok(mut engine) => {
+                    if let Some(waker) = &self.waker {
+                        engine.set_waker(Some(Arc::clone(waker)));
+                    }
                     for command in self.pending.drain(..) {
                         engine.command(command, now_ms);
                     }

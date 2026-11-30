@@ -16,7 +16,7 @@ members = ["examples/hello-map"]
 
 [dependencies]
 maplibre-rust-ui = { path = "../core", version = "0.3.0" }
-nsh-core = "0.5.0"
+nsh-core = "0.7"
 serde_json = "1"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
@@ -38,7 +38,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "0.5.0", default-features = false }
+nsh-platform-macos = { version = "0.7", default-features = false }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "NSEvent",
@@ -50,7 +50,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-nsh-platform-ios = { version = "0.5.0", default-features = false }
+nsh-platform-ios = { version = "0.7", default-features = false }
 objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "UIEvent",

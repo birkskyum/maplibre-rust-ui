@@ -28,7 +28,10 @@ impl MapTexture {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            // COPY_SRC lets renderers such as Vello copy the map into their atlas.
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
             // A host that samples colors as linear, as Bevy does, reads the
             // map's sRGB pixels through an sRGB view.
             view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],

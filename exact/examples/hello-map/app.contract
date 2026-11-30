@@ -73,7 +73,9 @@ component HelloMap
   resource location = geolocationStatus() as shape GeolocationStatus else empty()
   mutation located as shape GeolocationPosition then arrived
   derive here = match located { case some(p) => [p.coords.longitude, p.coords.latitude], case none => [] }
-  resource content = mapContent(chosenId, dropped, globe, relief, here) as shape Content
+  derive hereAccuracy = match located { case some(p) => p.coords.accuracy, case none => 0 }
+  derive hereHeading = match located { case some(p) => match p.coords.heading { case some(h) => h, case none => -1 }, case none => -1 }
+  resource content = mapContent(chosenId, dropped, globe, relief, here, hereAccuracy, hereHeading) as shape Content
   action zurich
     postMessage(`{"command":"flyTo","center":[8.5417,47.3769],"zoom":14,"duration":2500}`, "maplibre")
   action showPlaces
@@ -122,8 +124,6 @@ component HelloMap
             if location.available and location.state != "denied"
               button press=locate aria-label="Show my location" testId="locate" position="absolute" top=54 right=10 width=36 height=36 padding=0 border-radius=18 border-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-secondary-grouped-background" display="flex" align-items="center" justify-content="center"
                 image "assets/locate.png" width=24 height=24 aria-hidden=true
-            if here.length == 2
-              column position="absolute" width=12 height=12 border-radius=9 background-color="#1f6feb" border-width=3 border-style="solid" border-color="#ffffff" aria-label="Your location" testId="here"
             if droppedLabel != ""
               column position="absolute" display="flex" flex-direction="column" align-items="center" gap=2 testId="dropped"
                 text droppedLabel font-size=12 padding="4px 8px" border-radius=8 background-color="-exact-secondary-grouped-background"
