@@ -18,4 +18,4 @@ members = ["examples/hello-map"]
 [dependencies]
 # Iced's main branch uses wgpu 30, which mln-rs shares; crates.io 0.14 is on wgpu 27.
 iced = { git = "https://github.com/iced-rs/iced.git", rev = "98bd48fe011efc0ec5819fee0fa7673a7169ff11", default-features = false, features = ["wgpu", "advanced", "thread-pool"] }
-maplibre-rust-ui = { path = "../core", version = "0.3.0" }
+maplibre-rust-ui = { path = "../core", version = "0.4.0" }
