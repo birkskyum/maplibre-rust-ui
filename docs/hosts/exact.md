@@ -50,11 +50,11 @@ uses all of it.
 
 The map is an Exact package, [`exact/package`](https://github.com/birkskyum/maplibre-rust-ui/tree/main/exact/package),
 whose `exact.json` declares the `maplibre` surface. It is on npm as
-[`maplibre-exact`](https://www.npmjs.com/package/maplibre-exact). An app on Exact `6758f7d0c` or later
+[`maplibre-exact`](https://www.npmjs.com/package/maplibre-exact). An app on Exact `5d9628883` or later
 adds it and places the canvas, with no Rust of its own:
 
 ```sh
-bun exact.mjs add maplibre-exact@0.3.0
+bun exact.mjs add maplibre-exact@0.4.0
 ```
 
 Exact takes a package from npm by its name and version, and one in a checkout by its folder

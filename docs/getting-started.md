@@ -10,7 +10,7 @@ cargo add maplibre-slint    # or maplibre-egui, maplibre-bevy, maplibre-ferroui,
 ```
 
 They build with Rust 1.98 or later, as mln-rs does. The Exact host is the npm package
-`maplibre-exact`, which an Exact app adds with `bun exact.mjs add maplibre-exact@0.3.0`. The Iced,
+`maplibre-exact`, which an Exact app adds with `bun exact.mjs add maplibre-exact@0.4.0`. The Iced,
 Dioxus Native and GPUI hosts aren't published yet (Iced builds on its main branch, Dioxus Native
 patches Parley for ICU 2.4, and GPUI builds on a changed GPUI), so an app takes them from a checkout of
 this repository.
